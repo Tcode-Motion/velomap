@@ -341,24 +341,42 @@ for (const e of GRAPH.edges) {
   incomingMap.get(e.to).push(e.from);
 }
 
-// 3D Fibonacci Sphere coordinates for each node (grouped slightly by layer latitude)
+// Compute connection degree (hub importance) so main/core files sit in the MIDDLE
+// and high-quantity leaf/docs/config/test files radiate to the OUTER EDGES.
+const degreeMap = new Map();
+for (const n of GRAPH.nodes) {
+  degreeMap.set(n.id, (incomingMap.get(n.id)?.length || 0) + (outgoingMap.get(n.id)?.length || 0));
+}
+const maxDeg = Math.max(1, ...degreeMap.values());
+
 const spherePos = new Map();
-const N = Math.max(1, GRAPH.nodes.length);
+const sortedForLayout = [...GRAPH.nodes].sort((a, b) => {
+  const scoreA = (a.layer === "entrypoint" ? 50 : a.layer === "ui" || a.layer === "core" ? 10 : 0) + (degreeMap.get(a.id) || 0) * 3;
+  const scoreB = (b.layer === "entrypoint" ? 50 : b.layer === "ui" || b.layer === "core" ? 10 : 0) + (degreeMap.get(b.id) || 0) * 3;
+  return scoreB - scoreA;
+});
+
+const N = Math.max(1, sortedForLayout.length);
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-GRAPH.nodes.forEach((n, i) => {
-  const y = 1 - (i / Math.max(1, N - 1)) * 2;
+sortedForLayout.forEach((n, rank) => {
+  const deg = degreeMap.get(n.id) || 0;
+  const isMain = n.layer === "entrypoint" || deg >= Math.max(3, maxDeg * 0.35);
+  // Core/main files stay near center (0.08..0.38); high-quantity outer files go to 0.45..1.0
+  const t = rank / Math.max(1, N - 1);
+  const shellR = isMain ? 0.08 + t * 0.30 : 0.38 + Math.pow(t, 0.75) * 0.62;
+  const y = 1 - ((rank + 0.5) / N) * 2;
   const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
-  const theta = goldenAngle * i;
-  // Subtle brain-hemisphere pinch along x/z
-  const pinch = 1 + 0.08 * Math.cos(theta * 2);
+  const theta = goldenAngle * rank;
   spherePos.set(n.id, {
-    x: Math.cos(theta) * radiusAtY * pinch,
-    y: y * 0.92,
-    z: Math.sin(theta) * radiusAtY * pinch
+    x: Math.cos(theta) * radiusAtY * shellR,
+    y: y * 0.9 * shellR,
+    z: Math.sin(theta) * radiusAtY * shellR,
+    shellR
   });
 });
 
-let selectedId = GRAPH.nodes.find(n => n.layer === "entrypoint")?.id || GRAPH.nodes[0]?.id || null;
+// Start in Full-Connections Overview (null = show all connections clearly; click empty space to reset)
+let selectedId = null;
 let layoutMode = "globe"; // "globe" | "rings"
 let autoSpin = true;
 let rotYaw = 0.4;
@@ -413,6 +431,10 @@ function projectNode(nodeId, idx, total, w, h) {
 
 function selectFile(id) {
   selectedId = id;
+  if (id) {
+    autoSpin = false;
+    document.getElementById("autoSpinBtn").classList.remove("active");
+  }
   renderAll();
 }
 
@@ -454,9 +476,12 @@ function renderGraph(filtered) {
     projected.set(n.id, { node: n, ...projectNode(n.id, idx, filtered.length, w, h) });
   });
 
-  const connected = new Set([selectedId]);
-  for (const x of (incomingMap.get(selectedId) || [])) connected.add(x);
-  for (const x of (outgoingMap.get(selectedId) || [])) connected.add(x);
+  const connected = new Set();
+  if (selectedId) {
+    connected.add(selectedId);
+    for (const x of (incomingMap.get(selectedId) || [])) connected.add(x);
+    for (const x of (outgoingMap.get(selectedId) || [])) connected.add(x);
+  }
 
   // Curved neural / synaptic pathways
   for (const e of GRAPH.edges) {
@@ -464,21 +489,28 @@ function renderGraph(filtered) {
     const p1 = projected.get(e.from);
     const p2 = projected.get(e.to);
     if (!p1 || !p2) continue;
-    const isOut = e.from === selectedId;
-    const isIn = e.to === selectedId;
+    const isOut = selectedId && e.from === selectedId;
+    const isIn = selectedId && e.to === selectedId;
     const isHot = isOut || isIn;
 
-    const mx = (p1.x + p2.x) * 0.5 + (w / 2 - (p1.x + p2.x) * 0.5) * 0.18;
-    const my = (p1.y + p2.y) * 0.5 + (h / 2 - (p1.y + p2.y) * 0.5) * 0.18;
+    const mx = (p1.x + p2.x) * 0.5 + (w / 2 - (p1.x + p2.x) * 0.5) * 0.16;
+    const my = (p1.y + p2.y) * 0.5 + (h / 2 - (p1.y + p2.y) * 0.5) * 0.16;
 
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", "M " + p1.x.toFixed(1) + " " + p1.y.toFixed(1) + " Q " + mx.toFixed(1) + " " + my.toFixed(1) + " " + p2.x.toFixed(1) + " " + p2.y.toFixed(1));
     path.setAttribute("fill", "none");
-    path.setAttribute("stroke", isOut ? "#22d3ee" : isIn ? "#a78bfa" : "#334155");
-    path.setAttribute("stroke-width", isHot ? "2" : "0.85");
-    path.setAttribute("stroke-opacity", isHot ? "0.92" : "0.22");
-    if (isOut) path.setAttribute("marker-end", "url(#arrowOut)");
-    if (isIn) path.setAttribute("marker-end", "url(#arrowIn)");
+    if (!selectedId) {
+      // Full network overview: show ALL connections clearly
+      path.setAttribute("stroke", e.type === "tests" ? "#34d399" : e.type === "configures" ? "#fbbf24" : "#38bdf8");
+      path.setAttribute("stroke-width", zoom > 1.3 ? "1.4" : "1.1");
+      path.setAttribute("stroke-opacity", "0.42");
+    } else {
+      path.setAttribute("stroke", isOut ? "#22d3ee" : isIn ? "#a78bfa" : "#334155");
+      path.setAttribute("stroke-width", isHot ? "2.3" : "0.75");
+      path.setAttribute("stroke-opacity", isHot ? "0.95" : "0.10");
+      if (isOut) path.setAttribute("marker-end", "url(#arrowOut)");
+      if (isIn) path.setAttribute("marker-end", "url(#arrowIn)");
+    }
     vp.appendChild(path);
   }
 
@@ -486,32 +518,38 @@ function renderGraph(filtered) {
   const sorted = [...projected.values()].sort((a, b) => a.z - b.z);
   for (const item of sorted) {
     const n = item.node;
+    const deg = degreeMap.get(n.id) || 0;
     const isSel = n.id === selectedId;
     const isConn = connected.has(n.id);
+    const isHub = n.layer === "entrypoint" || deg >= Math.max(3, maxDeg * 0.35);
     const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
     g.style.cursor = "pointer";
-    const baseOpacity = selectedId && !isConn ? 0.22 : Math.min(1, 0.45 + item.scale * 0.55);
+    const baseOpacity = selectedId
+      ? (isConn ? 1 : 0.16)
+      : Math.min(1, 0.55 + item.scale * 0.45);
     g.setAttribute("opacity", baseOpacity.toFixed(2));
-    g.onclick = () => selectFile(n.id);
+    g.onclick = (ev) => { ev.stopPropagation(); selectFile(n.id); };
 
-    const r = (isSel ? 11 : isConn ? 7.5 : 5.5) * item.scale;
+    const baseR = isSel ? 12 : isConn ? 8.5 : isHub ? 8.5 : 4.8;
+    const r = baseR * item.scale;
     const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     c.setAttribute("cx", item.x.toFixed(1));
     c.setAttribute("cy", item.y.toFixed(1));
     c.setAttribute("r", r.toFixed(1));
     c.setAttribute("fill", LAYER_COLORS[n.layer] || "#38bdf8");
-    c.setAttribute("stroke", isSel ? "#ffffff" : "#070b14");
-    c.setAttribute("stroke-width", isSel ? "2.5" : "1.2");
+    c.setAttribute("stroke", isSel ? "#ffffff" : isHub ? "#e2e8f0" : "#070b14");
+    c.setAttribute("stroke-width", isSel ? "2.8" : isHub ? "1.6" : "1.1");
     g.appendChild(c);
 
-    // Show labels for selected, connected, or front-hemisphere nodes
-    if (isSel || isConn || item.z > 0.25 || filtered.length <= 45) {
+    // Show labels for selected, connected, hubs, or when zoomed in
+    const showLabel = isSel || isConn || isHub || zoom >= 1.35 || filtered.length <= 45;
+    if (showLabel) {
       const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
       t.setAttribute("x", (item.x + r + 4).toFixed(1));
       t.setAttribute("y", (item.y + 3.5).toFixed(1));
-      t.setAttribute("fill", isSel ? "#ffffff" : "#cbd5e1");
-      t.setAttribute("font-size", isSel ? "12" : "10");
-      t.setAttribute("font-weight", isSel ? "700" : "400");
+      t.setAttribute("fill", isSel ? "#ffffff" : isHub ? "#f8fafc" : "#cbd5e1");
+      t.setAttribute("font-size", isSel ? "12.5" : isHub ? "11" : "9.8");
+      t.setAttribute("font-weight", isSel || isHub ? "700" : "400");
       t.textContent = n.label;
       g.appendChild(t);
     }
@@ -521,6 +559,25 @@ function renderGraph(filtered) {
 
 function renderInspector() {
   const el = document.getElementById("inspector");
+  if (!selectedId) {
+    const hubs = [...GRAPH.nodes]
+      .sort((a, b) => (degreeMap.get(b.id) || 0) - (degreeMap.get(a.id) || 0))
+      .slice(0, 8);
+    el.innerHTML =
+      '<div style="font-size:17px;font-weight:700;margin-bottom:4px;">' + GRAPH.rootName + ' — Full Network</div>' +
+      '<div class="summary-box">You are viewing all <strong>' + GRAPH.stats.totalFiles + ' files</strong> and <strong>' + GRAPH.stats.totalEdges + ' connections</strong>. Main hub files sit in the middle, while leaf files radiate to the outer edge. Click any file to inspect it, or click empty space anytime to return here.</div>' +
+      '<div class="section-title">Main Core Files (Most Connected)</div>' +
+      '<div class="rel-list" id="hubList"></div>';
+    const box = document.getElementById("hubList");
+    for (const h of hubs) {
+      const b = document.createElement("button");
+      b.className = "rel-btn";
+      b.textContent = h.id + " (" + (degreeMap.get(h.id) || 0) + " connections)";
+      b.onclick = () => selectFile(h.id);
+      box.appendChild(b);
+    }
+    return;
+  }
   const node = GRAPH.nodes.find(n => n.id === selectedId);
   if (!node) {
     el.innerHTML = '<p class="hint">No matching file selected.</p>';
@@ -620,21 +677,30 @@ document.getElementById("zoomOutBtn").onclick = () => { zoom = Math.max(0.45, zo
 document.getElementById("resetViewBtn").onclick = () => { rotYaw = 0.4; rotPitch = 0.22; zoom = 1.0; renderGraph(getFilteredNodes()); };
 
 const svg = document.getElementById("graphSvg");
-let dragging = false, last = { x: 0, y: 0 };
+let dragging = false, moved = false, last = { x: 0, y: 0 };
 svg.addEventListener("mousedown", e => {
-  if (e.target === svg || e.target.tagName === "circle" && e.target.getAttribute("fill") === "url(#globeGlow)") {
+  if (e.target === svg || (e.target.tagName === "circle" && e.target.getAttribute("fill") === "url(#globeGlow)")) {
     dragging = true;
+    moved = false;
     last = { x: e.clientX, y: e.clientY };
   }
 });
 window.addEventListener("mousemove", e => {
   if (!dragging) return;
-  rotYaw += (e.clientX - last.x) * 0.007;
-  rotPitch = Math.max(-1.4, Math.min(1.4, rotPitch + (e.clientY - last.y) * 0.007));
+  const dx = e.clientX - last.x;
+  const dy = e.clientY - last.y;
+  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+  rotYaw += dx * 0.007;
+  rotPitch = Math.max(-1.4, Math.min(1.4, rotPitch + dy * 0.007));
   last = { x: e.clientX, y: e.clientY };
   renderGraph(getFilteredNodes());
 });
-window.addEventListener("mouseup", () => dragging = false);
+window.addEventListener("mouseup", () => {
+  if (dragging && !moved && selectedId !== null) {
+    selectFile(null);
+  }
+  dragging = false;
+});
 svg.addEventListener("wheel", e => {
   e.preventDefault();
   zoom = Math.min(2.4, Math.max(0.45, zoom * (e.deltaY < 0 ? 1.08 : 0.92)));
