@@ -345,6 +345,10 @@ let selectedId = null;
 let hoveredId = null;
 let physicsActive = true;
 let cam = { x: 0, y: 0, zoom: 0.85 };
+let draggedNode = null;
+let panDrag = false;
+let dragMoved = false;
+let lastMouse = { x: 0, y: 0 };
 
 // Pre-stabilize 140 physics ticks so the graph opens already cleanly clustered!
 function stepPhysics(alpha = 0.85) {
@@ -521,10 +525,6 @@ function renderInspector() {
 
 const canvas = document.getElementById("graphCanvas");
 const ctx = canvas.getContext("2d");
-let draggedNode = null;
-let panDrag = false;
-let dragMoved = false;
-let lastMouse = { x: 0, y: 0 };
 
 function worldToScreen(wx, wy, w, h) {
   return { x: w / 2 + (wx - cam.x) * cam.zoom, y: h / 2 + (wy - cam.y) * cam.zoom };
