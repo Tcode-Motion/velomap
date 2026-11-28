@@ -1,0 +1,27 @@
+{
+  "name": "velomap",
+  "version": "1.0.0",
+  "description": "Zero-API multi-language project knowledge graph, plain-English file explainer, and workflow generator.",
+  "type": "module",
+  "bin": {
+    "velomap": "./bin/velomap.js",
+    "vmap": "./bin/velomap.js"
+  },
+  "scripts": {
+    "test": "node --test test/run.test.js",
+    "scan": "node bin/velomap.js scan ."
+  },
+  "keywords": [
+    "knowledge-graph",
+    "code-map",
+    "ast",
+    "architecture",
+    "cli",
+    "offline",
+    "workflow"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
