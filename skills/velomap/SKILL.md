@@ -1,32 +1,39 @@
 ---
 name: velomap
-description: Scan any project root into an offline Knowledge Graph, Workflow map, and interactive HTML explorer with 1-paragraph plain-English file explanations — zero AI API keys required.
+description: >-
+  Scan any local repository into an offline Knowledge Graph (.velomap/knowledge_graph.json),
+  architecture map (WORKFLOW.md), and interactive force-directed HTML viewer (knowledge_graph.html)
+  with plain-English 1-paragraph file explanations — zero AI API keys required. Use whenever exploring
+  an unfamiliar codebase, mapping dependencies, finding where a feature lives, or updating repo graphs.
 ---
 
-# VeloMap (`vmap`) — Project Knowledge Graph Skill
+# VeloMap (`vmap`) — Zero-API Project Knowledge Graph Skill
 
-## When to Use
-- Before exploring a multi-file or multi-language codebase, check `.velomap/knowledge_graph.json`.
-- After editing files, keep the graph synced in one command.
+## Purpose
+Instead of reading dozens of source files to understand how a repository fits together, use **VeloMap** to build a factual, deterministic dependency graph and plain-English file index in under a second.
 
-## Commands
-```bash
-# Scan a repository (creates .velomap/knowledge_graph.json, WORKFLOW.md, knowledge_graph.html)
-npx velomap scan .
-
-# Fast incremental update (only re-parses changed files)
-npx velomap update .
-
-# Open interactive graph in browser
-npx velomap open .
-
-# Print compact JSON or CLI summary
-npx velomap summary . --json
-```
-
-## Windows / Offline Fallback
-If `npx` is unavailable or blocked:
-```powershell
-.\scripts\velomap.ps1 scan .
-.\scripts\velomap.ps1 update .
-```
+## Workflow
+1. **Check for an existing graph**:
+   - Look for `.velomap/knowledge_graph.json` at the repository root.
+2. **Generate or update the graph in 1 command**:
+   - First-time scan:
+     ```bash
+     npx velomap scan .
+     ```
+   - Incremental update after editing files (uses SHA-256 cache):
+     ```bash
+     npx velomap update .
+     ```
+   - If `npx` is unavailable or blocked:
+     - Global/local CLI: `vmap update .` or `velomap update .`
+     - Windows PowerShell: `.\scripts\velomap.ps1 update .`
+     - macOS/Linux Bash: `./scripts/velomap.sh update .`
+3. **Inspect dependencies & plain-English summaries**:
+   - Query `.velomap/knowledge_graph.json` for `nodes` (`id`, `language`, `layer`, `symbols`, `summary_en`) and `edges` (`from`, `to`, `type`).
+   - Read `.velomap/WORKFLOW.md` for the Mermaid architecture diagram and "Where to Edit" table.
+4. **Open visual explorer (for the user)**:
+   ```bash
+   npx velomap open .
+   ```
+5. **Keep synced automatically**:
+   - After completing multi-file refactors, run `npx velomap update . --quiet` (or install the git hook once via `npx velomap init-hook .`).

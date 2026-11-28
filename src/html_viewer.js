@@ -652,6 +652,7 @@ function draw() {
   }
 
   // 2. Draw curved quadratic Bezier edges
+  const placedEdgeBoxes = [];
   for (const e of simEdges) {
     if (!visible.has(e.a.id) || !visible.has(e.b.id)) continue;
     const p1 = worldToScreen(e.a.x, e.a.y, w, h);
@@ -697,11 +698,21 @@ function draw() {
       const mx = 0.25 * p1.x + 0.5 * cpx + 0.25 * p2.x;
       const my = 0.25 * p1.y + 0.5 * cpy + 0.25 * p2.y;
       ctx.font = "600 9.5px -apple-system, sans-serif";
-      const tw = ctx.measureText(e.type).width + 8;
-      ctx.fillStyle = "rgba(7,11,20,0.85)";
-      ctx.fillRect(mx - tw / 2, my - 7, tw, 14);
-      ctx.fillStyle = isOut ? "#22d3ee" : "#a78bfa";
-      ctx.fillText(e.type, mx - tw / 2 + 4, my + 3);
+      const tw = ctx.measureText(e.type).width + 10;
+      const th = 14;
+      const ex = mx - tw / 2, ey = my - th / 2;
+      const eCollides = placedEdgeBoxes.some(b =>
+        ex < b.x + b.w + 4 && ex + tw + 4 > b.x && ey < b.y + b.h + 4 && ey + th + 4 > b.y
+      );
+      if (!eCollides) {
+        placedEdgeBoxes.push({ x: ex, y: ey, w: tw, h: th });
+        ctx.fillStyle = "rgba(7,11,20,0.88)";
+        ctx.beginPath();
+        ctx.roundRect(ex, ey, tw, th, 4);
+        ctx.fill();
+        ctx.fillStyle = isOut ? "#22d3ee" : "#a78bfa";
+        ctx.fillText(e.type, ex + 5, my + 3);
+      }
     }
   }
 

@@ -1,0 +1,11 @@
+{
+  "name": "velomap",
+  "version": "1.0.0",
+  "description": "Zero-API multi-language project knowledge graph, plain-English file explainer, and workflow generator.",
+  "author": {
+    "name": "Tcode-Motion"
+  },
+  "repository": "https://github.com/Tcode-Motion/velomap",
+  "license": "MIT",
+  "skills": "./skills/"
+}

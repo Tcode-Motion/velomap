@@ -1,0 +1,27 @@
+name: VeloMap CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run VeloMap tests
+        run: npm test
+      - name: Smoke test CLI scan and update
+        run: |
+          node bin/velomap.js scan .
+          node bin/velomap.js update .
+          node bin/velomap.js summary . --json
