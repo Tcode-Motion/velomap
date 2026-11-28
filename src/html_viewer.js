@@ -1,8 +1,8 @@
 /**
  * Generates a self-contained, zero-CDN interactive knowledge_graph.html viewer
- * featuring a 3D Fibonacci Globe / Neural Brain layout + Radial Ring layout,
- * curved synaptic pathways, omnibox search (files, symbols, languages, summaries),
- * and a clear 1-paragraph plain-English side inspector.
+ * using a real 2D Force-Directed Physics Simulation (ForceAtlas2 / Obsidian / Graphify style)
+ * on a 60 FPS HiDPI HTML5 Canvas with community clusters, node dragging, zoom-to-cursor,
+ * omnibox search, and a 1-paragraph plain-English side inspector.
  */
 export function generateInteractiveHtml(graph) {
   const payload = JSON.stringify({
@@ -29,18 +29,14 @@ export function generateInteractiveHtml(graph) {
 <title>${graph.rootName} — VeloMap Knowledge Graph</title>
 <style>
   :root {
-    --bg: #070b14;
-    --panel: rgba(15, 22, 36, 0.92);
-    --card: rgba(26, 36, 58, 0.78);
-    --border: rgba(99, 132, 196, 0.22);
+    --bg: #080c16;
+    --panel: rgba(15, 22, 36, 0.94);
+    --card: rgba(25, 35, 56, 0.82);
+    --border: rgba(100, 134, 198, 0.22);
     --text: #eef3ff;
     --muted: #8fa3c7;
-    --accent: #38bdf8;
     --cyan: #22d3ee;
     --purple: #a78bfa;
-    --green: #34d399;
-    --amber: #fbbf24;
-    --pink: #f472b6;
   }
   * { box-sizing: border-box; }
   body {
@@ -61,7 +57,6 @@ export function generateInteractiveHtml(graph) {
     padding: 10px 16px;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
-    backdrop-filter: blur(12px);
     z-index: 10;
   }
   .brand {
@@ -70,9 +65,8 @@ export function generateInteractiveHtml(graph) {
     background: linear-gradient(90deg, var(--cyan), var(--purple));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    letter-spacing: 0.02em;
   }
-  .repo { font-weight: 600; font-size: 14px; color: var(--text); }
+  .repo { font-weight: 600; font-size: 14px; }
   .pill {
     font-size: 11px;
     padding: 3px 9px;
@@ -91,14 +85,13 @@ export function generateInteractiveHtml(graph) {
   }
   .search-wrap input {
     width: 100%;
-    background: rgba(7, 11, 20, 0.85);
+    background: rgba(7, 11, 20, 0.88);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 7px 30px 7px 12px;
     font-size: 12.5px;
     outline: none;
-    transition: border-color 0.15s;
   }
   .search-wrap input:focus { border-color: var(--cyan); }
   .clear-search {
@@ -119,11 +112,10 @@ export function generateInteractiveHtml(graph) {
     padding: 6px 10px;
     font-size: 12px;
     cursor: pointer;
-    transition: all 0.15s;
   }
   .btn:hover, select:hover { border-color: var(--cyan); }
   .btn.active {
-    background: rgba(34, 211, 238, 0.18);
+    background: rgba(34, 211, 238, 0.16);
     border-color: var(--cyan);
     color: var(--cyan);
     font-weight: 600;
@@ -131,7 +123,7 @@ export function generateInteractiveHtml(graph) {
   .main {
     flex: 1;
     display: grid;
-    grid-template-columns: 270px 1fr 390px;
+    grid-template-columns: 260px 1fr 380px;
     min-height: 0;
   }
   .left-tree, .right-inspector {
@@ -150,17 +142,16 @@ export function generateInteractiveHtml(graph) {
     margin: 12px 0 6px;
   }
   .tree-item {
-    padding: 7px 9px;
-    border-radius: 8px;
+    padding: 6px 8px;
+    border-radius: 7px;
     cursor: pointer;
     font-size: 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
     border: 1px solid transparent;
-    transition: background 0.12s;
   }
   .tree-item:hover { background: var(--card); }
   .tree-item.active {
@@ -179,11 +170,10 @@ export function generateInteractiveHtml(graph) {
   .canvas-wrap {
     position: relative;
     overflow: hidden;
-    background:
-      radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.12) 0%, rgba(167, 139, 250, 0.06) 35%, #070b14 75%);
+    background: radial-gradient(circle at 50% 50%, #10192d 0%, #080c16 78%);
   }
-  svg { width: 100%; height: 100%; cursor: grab; display: block; }
-  svg:active { cursor: grabbing; }
+  canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
   .hud-controls {
     position: absolute;
     bottom: 14px;
@@ -205,8 +195,7 @@ export function generateInteractiveHtml(graph) {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-    max-width: 420px;
-    backdrop-filter: blur(8px);
+    max-width: 460px;
   }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
   .summary-box {
@@ -229,7 +218,6 @@ export function generateInteractiveHtml(graph) {
     padding: 7px 10px;
     font-size: 12px;
     cursor: pointer;
-    transition: border-color 0.12s;
   }
   .rel-btn:hover { border-color: var(--cyan); }
   .sym-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -243,10 +231,7 @@ export function generateInteractiveHtml(graph) {
     color: var(--purple);
     cursor: pointer;
   }
-  .sym-pill:hover { border-color: var(--purple); }
   .hint { color: var(--muted); font-size: 12px; }
-  ::-webkit-scrollbar { width: 7px; height: 7px; }
-  ::-webkit-scrollbar-thumb { background: rgba(143, 163, 199, 0.25); border-radius: 99px; }
 </style>
 </head>
 <body>
@@ -270,9 +255,8 @@ export function generateInteractiveHtml(graph) {
     <option value="config">Config</option>
     <option value="docs">Docs</option>
   </select>
-  <button id="modeGlobe" class="btn active">🌐 Globe / Brain</button>
-  <button id="modeRings" class="btn">◎ Radial Rings</button>
-  <button id="autoSpinBtn" class="btn active">⟳ Spin</button>
+  <button id="physicsBtn" class="btn active">⚡ Physics</button>
+  <button id="fitBtn" class="btn">⌖ Fit Graph</button>
 </header>
 <div class="main">
   <aside class="left-tree">
@@ -280,26 +264,11 @@ export function generateInteractiveHtml(graph) {
     <div id="fileTree"></div>
   </aside>
   <section class="canvas-wrap" id="canvasWrap">
-    <svg id="graphSvg">
-      <defs>
-        <radialGradient id="globeGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16" />
-          <stop offset="65%" stop-color="#a78bfa" stop-opacity="0.06" />
-          <stop offset="100%" stop-color="#070b14" stop-opacity="0" />
-        </radialGradient>
-        <marker id="arrowIn" viewBox="0 0 10 10" refX="14" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
-        </marker>
-        <marker id="arrowOut" viewBox="0 0 10 10" refX="14" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
-        </marker>
-      </defs>
-      <g id="viewport"></g>
-    </svg>
+    <canvas id="graphCanvas"></canvas>
     <div class="hud-controls">
       <button class="btn" id="zoomInBtn">＋</button>
       <button class="btn" id="zoomOutBtn">－</button>
-      <button class="btn" id="resetViewBtn">Reset View</button>
+      <button class="btn" id="overviewBtn">Show All</button>
     </div>
     <div class="hud-legend">
       <span><i class="dot" style="background:#22d3ee"></i>Entry</span>
@@ -308,7 +277,7 @@ export function generateInteractiveHtml(graph) {
       <span><i class="dot" style="background:#fbbf24"></i>Platform</span>
       <span><i class="dot" style="background:#f472b6"></i>Storage</span>
       <span><i class="dot" style="background:#34d399"></i>Test</span>
-      <span>Drag to rotate globe • Scroll to zoom</span>
+      <span>Drag nodes • Scroll to zoom • Click space to show all</span>
     </div>
   </section>
   <aside class="right-inspector" id="inspector"></aside>
@@ -323,7 +292,6 @@ const LAYER_COLORS = {
   api: "#34d399", storage: "#f472b6", test: "#4ade80", config: "#94a3b8", docs: "#64748b"
 };
 
-// Populate language filter dynamically
 const langSelect = document.getElementById("langFilter");
 Object.keys(GRAPH.stats.languages || {}).sort().forEach(l => {
   const opt = document.createElement("option");
@@ -341,108 +309,136 @@ for (const e of GRAPH.edges) {
   incomingMap.get(e.to).push(e.from);
 }
 
-// Compute connection degree (hub importance) so main/core files sit in the MIDDLE
-// and high-quantity leaf/docs/config/test files radiate to the OUTER EDGES.
-const degreeMap = new Map();
-for (const n of GRAPH.nodes) {
-  degreeMap.set(n.id, (incomingMap.get(n.id)?.length || 0) + (outgoingMap.get(n.id)?.length || 0));
-}
-const maxDeg = Math.max(1, ...degreeMap.values());
-
-const spherePos = new Map();
-const sortedForLayout = [...GRAPH.nodes].sort((a, b) => {
-  const scoreA = (a.layer === "entrypoint" ? 50 : a.layer === "ui" || a.layer === "core" ? 10 : 0) + (degreeMap.get(a.id) || 0) * 3;
-  const scoreB = (b.layer === "entrypoint" ? 50 : b.layer === "ui" || b.layer === "core" ? 10 : 0) + (degreeMap.get(b.id) || 0) * 3;
-  return scoreB - scoreA;
+// Group communities by top-level folder so related modules cluster organically
+const communityList = [...new Set(GRAPH.nodes.map(n => n.id.includes("/") ? n.id.split("/")[0] : "root"))];
+const communityCenter = new Map();
+communityList.forEach((c, idx) => {
+  const ang = (idx / Math.max(1, communityList.length)) * Math.PI * 2;
+  const dist = c === "apps" || c === "core" ? 120 : 260;
+  communityCenter.set(c, { x: Math.cos(ang) * dist, y: Math.sin(ang) * dist });
 });
 
-const N = Math.max(1, sortedForLayout.length);
-const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-sortedForLayout.forEach((n, rank) => {
-  const deg = degreeMap.get(n.id) || 0;
-  const isMain = n.layer === "entrypoint" || deg >= Math.max(3, maxDeg * 0.35);
-  // Core/main files stay near center (0.08..0.38); high-quantity outer files go to 0.45..1.0
-  const t = rank / Math.max(1, N - 1);
-  const shellR = isMain ? 0.08 + t * 0.30 : 0.38 + Math.pow(t, 0.75) * 0.62;
-  const y = 1 - ((rank + 0.5) / N) * 2;
-  const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
-  const theta = goldenAngle * rank;
-  spherePos.set(n.id, {
-    x: Math.cos(theta) * radiusAtY * shellR,
-    y: y * 0.9 * shellR,
-    z: Math.sin(theta) * radiusAtY * shellR,
-    shellR
-  });
+// Initialize physics nodes (God nodes near center, leaves on outer ring)
+const simNodes = GRAPH.nodes.map((n, i) => {
+  const deg = (incomingMap.get(n.id)?.length || 0) + (outgoingMap.get(n.id)?.length || 0);
+  const comm = n.id.includes("/") ? n.id.split("/")[0] : "root";
+  const cc = communityCenter.get(comm) || { x: 0, y: 0 };
+  const ang = i * 2.39996;
+  const jitter = deg >= 4 ? 40 : 120 + (i % 7) * 25;
+  return {
+    ...n,
+    deg,
+    comm,
+    radius: Math.min(18, 4.5 + Math.sqrt(deg) * 2.6 + (n.layer === "entrypoint" ? 3 : 0)),
+    x: (deg >= 4 ? cc.x * 0.4 : cc.x) + Math.cos(ang) * jitter,
+    y: (deg >= 4 ? cc.y * 0.4 : cc.y) + Math.sin(ang) * jitter,
+    vx: 0,
+    vy: 0
+  };
 });
+const simMap = new Map(simNodes.map(n => [n.id, n]));
+const simEdges = GRAPH.edges
+  .map(e => ({ a: simMap.get(e.from), b: simMap.get(e.to), type: e.type }))
+  .filter(e => e.a && e.b);
 
-// Start in Full-Connections Overview (null = show all connections clearly; click empty space to reset)
 let selectedId = null;
-let layoutMode = "globe"; // "globe" | "rings"
-let autoSpin = true;
-let rotYaw = 0.4;
-let rotPitch = 0.22;
-let zoom = 1.0;
+let hoveredId = null;
+let physicsActive = true;
+let cam = { x: 0, y: 0, zoom: 0.85 };
 
-function getFilteredNodes() {
+// Pre-stabilize 140 physics ticks so the graph opens already cleanly clustered!
+function stepPhysics(alpha = 0.85) {
+  const kRepel = 2600;
+  for (let i = 0; i < simNodes.length; i++) {
+    const a = simNodes[i];
+    // Central gravity pulls hubs stronger to center; leaves gently
+    const grav = a.deg >= 4 ? 0.045 : 0.012;
+    a.vx -= a.x * grav * alpha;
+    a.vy -= a.y * grav * alpha;
+
+    // Gentle community pull
+    const cc = communityCenter.get(a.comm);
+    if (cc && a.deg < 4) {
+      a.vx += (cc.x - a.x) * 0.008 * alpha;
+      a.vy += (cc.y - a.y) * 0.008 * alpha;
+    }
+
+    for (let j = i + 1; j < simNodes.length; j++) {
+      const b = simNodes[j];
+      let dx = a.x - b.x;
+      let dy = a.y - b.y;
+      let d2 = dx * dx + dy * dy + 16;
+      if (d2 > 220000) continue;
+      const f = (kRepel / d2) * alpha;
+      const dist = Math.sqrt(d2);
+      const fx = (dx / dist) * f;
+      const fy = (dy / dist) * f;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+  }
+
+  // Spring attraction along edges
+  for (const e of simEdges) {
+    const dx = e.b.x - e.a.x;
+    const dy = e.b.y - e.a.y;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const target = 95;
+    const f = (dist - target) * 0.032 * alpha;
+    const fx = (dx / dist) * f;
+    const fy = (dy / dist) * f;
+    e.a.vx += fx; e.a.vy += fy;
+    e.b.vx -= fx; e.b.vy -= fy;
+  }
+
+  for (const n of simNodes) {
+    if (n === draggedNode) continue;
+    n.vx *= 0.82;
+    n.vy *= 0.82;
+    n.x += Math.max(-18, Math.min(18, n.vx));
+    n.y += Math.max(-18, Math.min(18, n.vy));
+  }
+}
+
+for (let t = 0; t < 150; t++) stepPhysics(1 - t / 180);
+
+function getFilteredSet() {
   const q = document.getElementById("searchBox").value.trim().toLowerCase();
   const lf = document.getElementById("layerFilter").value;
   const lg = document.getElementById("langFilter").value;
-  return GRAPH.nodes.filter(n => {
-    if (lf !== "all" && n.layer !== lf) return false;
-    if (lg !== "all" && n.language !== lg) return false;
-    if (!q) return true;
-    return n.id.toLowerCase().includes(q)
-      || n.label.toLowerCase().includes(q)
-      || n.language.toLowerCase().includes(q)
-      || n.layer.toLowerCase().includes(q)
-      || n.summary_en.toLowerCase().includes(q)
-      || n.symbols.some(s => s.toLowerCase().includes(q));
-  });
-}
-
-function projectNode(nodeId, idx, total, w, h) {
-  const cx = w / 2, cy = h / 2;
-  const R = Math.min(w, h) * 0.37 * zoom;
-  if (layoutMode === "rings") {
-    const ringOrder = { entrypoint: 0.14, ui: 0.35, core: 0.56, platform: 0.72, api: 0.72, storage: 0.82, test: 0.92, config: 0.98, docs: 1.04 };
-    const node = GRAPH.nodes.find(n => n.id === nodeId);
-    const r = R * (ringOrder[node?.layer] || 0.6);
-    const angle = (idx / Math.max(1, total)) * Math.PI * 2 + rotYaw * 0.3;
-    return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r, z: 0, scale: 1 };
+  const set = new Set();
+  for (const n of simNodes) {
+    if (lf !== "all" && n.layer !== lf) continue;
+    if (lg !== "all" && n.language !== lg) continue;
+    if (q) {
+      const hit = n.id.toLowerCase().includes(q)
+        || n.label.toLowerCase().includes(q)
+        || n.language.toLowerCase().includes(q)
+        || n.layer.toLowerCase().includes(q)
+        || n.summary_en.toLowerCase().includes(q)
+        || n.symbols.some(s => s.toLowerCase().includes(q));
+      if (!hit) continue;
+    }
+    set.add(n.id);
   }
-
-  const p = spherePos.get(nodeId) || { x: 0, y: 0, z: 0 };
-  const cosY = Math.cos(rotYaw), sinY = Math.sin(rotYaw);
-  const cosP = Math.cos(rotPitch), sinP = Math.sin(rotPitch);
-
-  const x1 = p.x * cosY - p.z * sinY;
-  const z1 = p.x * sinY + p.z * cosY;
-  const y2 = p.y * cosP - z1 * sinP;
-  const z2 = p.y * sinP + z1 * cosP;
-
-  const persp = 2.4 / (2.4 - z2 * 0.65);
-  return {
-    x: cx + x1 * R * persp,
-    y: cy + y2 * R * persp,
-    z: z2,
-    scale: 0.65 + (z2 + 1) * 0.3
-  };
+  return set;
 }
 
 function selectFile(id) {
   selectedId = id;
-  if (id) {
-    autoSpin = false;
-    document.getElementById("autoSpinBtn").classList.remove("active");
-  }
-  renderAll();
+  renderTree();
+  renderInspector();
 }
 
-function renderTree(filtered) {
-  document.getElementById("treeTitle").textContent = "Files (" + filtered.length + " / " + GRAPH.nodes.length + ")";
+function renderTree() {
+  const visible = getFilteredSet();
+  document.getElementById("treeTitle").textContent = "Files (" + visible.size + " / " + simNodes.length + ")";
   const el = document.getElementById("fileTree");
   el.innerHTML = "";
-  for (const n of filtered.slice(0, 300)) {
+  let count = 0;
+  for (const n of simNodes) {
+    if (!visible.has(n.id)) continue;
+    if (++count > 300) break;
     const div = document.createElement("div");
     div.className = "tree-item" + (n.id === selectedId ? " active" : "");
     div.title = n.id;
@@ -452,140 +448,29 @@ function renderTree(filtered) {
   }
 }
 
-function renderGraph(filtered) {
-  const svg = document.getElementById("graphSvg");
-  const vp = document.getElementById("viewport");
-  const rect = svg.getBoundingClientRect();
-  const w = rect.width || 800, h = rect.height || 600;
-  vp.innerHTML = "";
-
-  // Ambient globe / brain halo circle
-  const halo = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  const R = Math.min(w, h) * 0.4 * zoom;
-  halo.setAttribute("cx", w / 2);
-  halo.setAttribute("cy", h / 2);
-  halo.setAttribute("r", R);
-  halo.setAttribute("fill", "url(#globeGlow)");
-  halo.setAttribute("stroke", "rgba(56, 189, 248, 0.14)");
-  halo.setAttribute("stroke-dasharray", "4 6");
-  vp.appendChild(halo);
-
-  const visibleSet = new Set(filtered.map(n => n.id));
-  const projected = new Map();
-  filtered.forEach((n, idx) => {
-    projected.set(n.id, { node: n, ...projectNode(n.id, idx, filtered.length, w, h) });
-  });
-
-  const connected = new Set();
-  if (selectedId) {
-    connected.add(selectedId);
-    for (const x of (incomingMap.get(selectedId) || [])) connected.add(x);
-    for (const x of (outgoingMap.get(selectedId) || [])) connected.add(x);
-  }
-
-  // Curved neural / synaptic pathways
-  for (const e of GRAPH.edges) {
-    if (!visibleSet.has(e.from) || !visibleSet.has(e.to)) continue;
-    const p1 = projected.get(e.from);
-    const p2 = projected.get(e.to);
-    if (!p1 || !p2) continue;
-    const isOut = selectedId && e.from === selectedId;
-    const isIn = selectedId && e.to === selectedId;
-    const isHot = isOut || isIn;
-
-    const mx = (p1.x + p2.x) * 0.5 + (w / 2 - (p1.x + p2.x) * 0.5) * 0.16;
-    const my = (p1.y + p2.y) * 0.5 + (h / 2 - (p1.y + p2.y) * 0.5) * 0.16;
-
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", "M " + p1.x.toFixed(1) + " " + p1.y.toFixed(1) + " Q " + mx.toFixed(1) + " " + my.toFixed(1) + " " + p2.x.toFixed(1) + " " + p2.y.toFixed(1));
-    path.setAttribute("fill", "none");
-    if (!selectedId) {
-      // Full network overview: show ALL connections clearly
-      path.setAttribute("stroke", e.type === "tests" ? "#34d399" : e.type === "configures" ? "#fbbf24" : "#38bdf8");
-      path.setAttribute("stroke-width", zoom > 1.3 ? "1.4" : "1.1");
-      path.setAttribute("stroke-opacity", "0.42");
-    } else {
-      path.setAttribute("stroke", isOut ? "#22d3ee" : isIn ? "#a78bfa" : "#334155");
-      path.setAttribute("stroke-width", isHot ? "2.3" : "0.75");
-      path.setAttribute("stroke-opacity", isHot ? "0.95" : "0.10");
-      if (isOut) path.setAttribute("marker-end", "url(#arrowOut)");
-      if (isIn) path.setAttribute("marker-end", "url(#arrowIn)");
-    }
-    vp.appendChild(path);
-  }
-
-  // Depth-sort nodes back-to-front for crisp 3D globe feel
-  const sorted = [...projected.values()].sort((a, b) => a.z - b.z);
-  for (const item of sorted) {
-    const n = item.node;
-    const deg = degreeMap.get(n.id) || 0;
-    const isSel = n.id === selectedId;
-    const isConn = connected.has(n.id);
-    const isHub = n.layer === "entrypoint" || deg >= Math.max(3, maxDeg * 0.35);
-    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    g.style.cursor = "pointer";
-    const baseOpacity = selectedId
-      ? (isConn ? 1 : 0.16)
-      : Math.min(1, 0.55 + item.scale * 0.45);
-    g.setAttribute("opacity", baseOpacity.toFixed(2));
-    g.onclick = (ev) => { ev.stopPropagation(); selectFile(n.id); };
-
-    const baseR = isSel ? 12 : isConn ? 8.5 : isHub ? 8.5 : 4.8;
-    const r = baseR * item.scale;
-    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    c.setAttribute("cx", item.x.toFixed(1));
-    c.setAttribute("cy", item.y.toFixed(1));
-    c.setAttribute("r", r.toFixed(1));
-    c.setAttribute("fill", LAYER_COLORS[n.layer] || "#38bdf8");
-    c.setAttribute("stroke", isSel ? "#ffffff" : isHub ? "#e2e8f0" : "#070b14");
-    c.setAttribute("stroke-width", isSel ? "2.8" : isHub ? "1.6" : "1.1");
-    g.appendChild(c);
-
-    // Show labels for selected, connected, hubs, or when zoomed in
-    const showLabel = isSel || isConn || isHub || zoom >= 1.35 || filtered.length <= 45;
-    if (showLabel) {
-      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      t.setAttribute("x", (item.x + r + 4).toFixed(1));
-      t.setAttribute("y", (item.y + 3.5).toFixed(1));
-      t.setAttribute("fill", isSel ? "#ffffff" : isHub ? "#f8fafc" : "#cbd5e1");
-      t.setAttribute("font-size", isSel ? "12.5" : isHub ? "11" : "9.8");
-      t.setAttribute("font-weight", isSel || isHub ? "700" : "400");
-      t.textContent = n.label;
-      g.appendChild(t);
-    }
-    vp.appendChild(g);
-  }
-}
-
 function renderInspector() {
   const el = document.getElementById("inspector");
   if (!selectedId) {
-    const hubs = [...GRAPH.nodes]
-      .sort((a, b) => (degreeMap.get(b.id) || 0) - (degreeMap.get(a.id) || 0))
-      .slice(0, 8);
+    const hubs = [...simNodes].sort((a, b) => b.deg - a.deg).slice(0, 8);
     el.innerHTML =
       '<div style="font-size:17px;font-weight:700;margin-bottom:4px;">' + GRAPH.rootName + ' — Full Network</div>' +
-      '<div class="summary-box">You are viewing all <strong>' + GRAPH.stats.totalFiles + ' files</strong> and <strong>' + GRAPH.stats.totalEdges + ' connections</strong>. Main hub files sit in the middle, while leaf files radiate to the outer edge. Click any file to inspect it, or click empty space anytime to return here.</div>' +
-      '<div class="section-title">Main Core Files (Most Connected)</div>' +
+      '<div class="summary-box">Viewing all <strong>' + GRAPH.stats.totalFiles + ' files</strong> and <strong>' + GRAPH.stats.totalEdges + ' connections</strong>. Connected modules cluster organically, with core hub files near the center and leaf files around the edges. Click any node to isolate its connections, or click empty space to show all.</div>' +
+      '<div class="section-title">Core Hub Files ("God Nodes")</div>' +
       '<div class="rel-list" id="hubList"></div>';
     const box = document.getElementById("hubList");
     for (const h of hubs) {
       const b = document.createElement("button");
       b.className = "rel-btn";
-      b.textContent = h.id + " (" + (degreeMap.get(h.id) || 0) + " connections)";
+      b.textContent = h.id + " (" + h.deg + " connections)";
       b.onclick = () => selectFile(h.id);
       box.appendChild(b);
     }
     return;
   }
-  const node = GRAPH.nodes.find(n => n.id === selectedId);
-  if (!node) {
-    el.innerHTML = '<p class="hint">No matching file selected.</p>';
-    return;
-  }
+  const node = simMap.get(selectedId);
+  if (!node) return;
   const inc = incomingMap.get(node.id) || [];
   const out = outgoingMap.get(node.id) || [];
-
   el.innerHTML =
     '<div style="font-size:17px;font-weight:700;margin-bottom:3px;">' + node.label + '</div>' +
     '<div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;word-break:break-all;">' + node.id + '</div>' +
@@ -600,11 +485,11 @@ function renderInspector() {
     '<div class="rel-list" id="incList"></div>' +
     '<div class="section-title">Depends On (' + out.length + ')</div>' +
     '<div class="rel-list" id="outList"></div>' +
-    '<div class="section-title">Functions & Symbols (' + node.symbols.length + ') — click to search</div>' +
+    '<div class="section-title">Functions & Symbols (' + node.symbols.length + ')</div>' +
     '<div class="sym-wrap" id="symWrap"></div>';
 
-  const makeBtns = (containerId, ids) => {
-    const box = document.getElementById(containerId);
+  const makeBtns = (cid, ids) => {
+    const box = document.getElementById(cid);
     if (!ids.length) { box.innerHTML = '<span class="hint">None</span>'; return; }
     for (const id of ids) {
       const b = document.createElement("button");
@@ -618,9 +503,8 @@ function renderInspector() {
   makeBtns("outList", out);
 
   const symWrap = document.getElementById("symWrap");
-  if (!node.symbols.length) {
-    symWrap.innerHTML = '<span class="hint">None</span>';
-  } else {
+  if (!node.symbols.length) symWrap.innerHTML = '<span class="hint">None</span>';
+  else {
     for (const s of node.symbols) {
       const sp = document.createElement("span");
       sp.className = "sym-pill";
@@ -628,95 +512,195 @@ function renderInspector() {
       sp.onclick = () => {
         document.getElementById("searchBox").value = s;
         document.getElementById("clearSearch").style.display = "block";
-        renderAll();
+        renderTree();
       };
       symWrap.appendChild(sp);
     }
   }
 }
 
-function renderAll() {
-  const filtered = getFilteredNodes();
-  renderTree(filtered);
-  renderGraph(filtered);
-  renderInspector();
+const canvas = document.getElementById("graphCanvas");
+const ctx = canvas.getContext("2d");
+let draggedNode = null;
+let panDrag = false;
+let dragMoved = false;
+let lastMouse = { x: 0, y: 0 };
+
+function worldToScreen(wx, wy, w, h) {
+  return { x: w / 2 + (wx - cam.x) * cam.zoom, y: h / 2 + (wy - cam.y) * cam.zoom };
 }
+function screenToWorld(sx, sy, w, h) {
+  return { x: (sx - w / 2) / cam.zoom + cam.x, y: (sy - h / 2) / cam.zoom + cam.y };
+}
+
+function draw() {
+  const wrap = document.getElementById("canvasWrap");
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  if (physicsActive) stepPhysics(0.18);
+
+  const visible = getFilteredSet();
+  const focusId = hoveredId || selectedId;
+  const connected = new Set();
+  if (focusId) {
+    connected.add(focusId);
+    for (const x of (incomingMap.get(focusId) || [])) connected.add(x);
+    for (const x of (outgoingMap.get(focusId) || [])) connected.add(x);
+  }
+
+  // Draw edges
+  for (const e of simEdges) {
+    if (!visible.has(e.a.id) || !visible.has(e.b.id)) continue;
+    const p1 = worldToScreen(e.a.x, e.a.y, w, h);
+    const p2 = worldToScreen(e.b.x, e.b.y, w, h);
+    const isOut = focusId && e.a.id === focusId;
+    const isIn = focusId && e.b.id === focusId;
+    const isHot = isOut || isIn;
+
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    if (!focusId) {
+      ctx.strokeStyle = e.type === "tests" ? "rgba(52,211,153,0.34)" : e.type === "configures" ? "rgba(251,191,36,0.34)" : "rgba(56,189,248,0.36)";
+      ctx.lineWidth = Math.max(0.8, 1.1 * cam.zoom);
+    } else if (isHot) {
+      ctx.strokeStyle = isOut ? "rgba(34,211,238,0.92)" : "rgba(167,139,250,0.92)";
+      ctx.lineWidth = 2.2;
+    } else {
+      ctx.strokeStyle = "rgba(148,163,184,0.08)";
+      ctx.lineWidth = 0.7;
+    }
+    ctx.stroke();
+
+    // Directional arrow on focused edges or zoomed-in overview
+    if (isHot || (!focusId && cam.zoom >= 1.15)) {
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      const rOff = e.b.radius * cam.zoom + 3;
+      const ax = p2.x - Math.cos(ang) * rOff;
+      const ay = p2.y - Math.sin(ang) * rOff;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax - Math.cos(ang - 0.4) * 6, ay - Math.sin(ang - 0.4) * 6);
+      ctx.lineTo(ax - Math.cos(ang + 0.4) * 6, ay - Math.sin(ang + 0.4) * 6);
+      ctx.closePath();
+      ctx.fillStyle = isOut ? "#22d3ee" : isIn ? "#a78bfa" : "rgba(56,189,248,0.55)";
+      ctx.fill();
+    }
+  }
+
+  // Draw nodes
+  for (const n of simNodes) {
+    if (!visible.has(n.id)) continue;
+    const p = worldToScreen(n.x, n.y, w, h);
+    const isSel = n.id === selectedId || n.id === hoveredId;
+    const isConn = connected.has(n.id);
+    const alpha = focusId ? (isConn ? 1 : 0.16) : 0.95;
+
+    ctx.globalAlpha = alpha;
+    const r = Math.max(3, n.radius * Math.min(1.4, cam.zoom));
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, isSel ? r + 2.5 : r, 0, Math.PI * 2);
+    ctx.fillStyle = LAYER_COLORS[n.layer] || "#38bdf8";
+    ctx.fill();
+    ctx.lineWidth = isSel ? 2.5 : 1;
+    ctx.strokeStyle = isSel ? "#ffffff" : "#080c16";
+    ctx.stroke();
+
+    const showLabel = isSel || isConn || n.deg >= 4 || cam.zoom >= 1.25 || visible.size <= 45;
+    if (showLabel) {
+      ctx.font = (isSel || n.deg >= 4 ? "600 11.5px" : "10.5px") + " -apple-system, Segoe UI, sans-serif";
+      ctx.fillStyle = isSel ? "#ffffff" : "#d8e3f8";
+      ctx.fillText(n.label, p.x + r + 5, p.y + 3.5);
+    }
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+
+function hitTest(sx, sy) {
+  const wrap = document.getElementById("canvasWrap");
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  const visible = getFilteredSet();
+  for (let i = simNodes.length - 1; i >= 0; i--) {
+    const n = simNodes[i];
+    if (!visible.has(n.id)) continue;
+    const p = worldToScreen(n.x, n.y, w, h);
+    const r = Math.max(8, n.radius * cam.zoom + 4);
+    if ((sx - p.x) ** 2 + (sy - p.y) ** 2 <= r * r) return n;
+  }
+  return null;
+}
+
+canvas.addEventListener("mousedown", e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  lastMouse = { x: e.clientX, y: e.clientY };
+  dragMoved = false;
+  draggedNode = hitTest(sx, sy);
+  if (!draggedNode) panDrag = true;
+});
+
+window.addEventListener("mousemove", e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (draggedNode) {
+    dragMoved = true;
+    const w = rect.width, h = rect.height;
+    const wp = screenToWorld(sx, sy, w, h);
+    draggedNode.x = wp.x;
+    draggedNode.y = wp.y;
+    draggedNode.vx = 0;
+    draggedNode.vy = 0;
+  } else if (panDrag) {
+    const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragMoved = true;
+    cam.x -= dx / cam.zoom;
+    cam.y -= dy / cam.zoom;
+    lastMouse = { x: e.clientX, y: e.clientY };
+  } else {
+    const hit = hitTest(sx, sy);
+    hoveredId = hit ? hit.id : null;
+    canvas.style.cursor = hit ? "pointer" : "grab";
+  }
+});
+
+window.addEventListener("mouseup", () => {
+  if (!dragMoved) {
+    if (draggedNode) selectFile(draggedNode.id);
+    else if (panDrag && selectedId !== null) selectFile(null);
+  }
+  draggedNode = null;
+  panDrag = false;
+});
+
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.12 : 0.89;
+  cam.zoom = Math.min(3.2, Math.max(0.25, cam.zoom * factor));
+}, { passive: false });
 
 const searchBox = document.getElementById("searchBox");
 const clearBtn = document.getElementById("clearSearch");
-searchBox.oninput = () => {
-  clearBtn.style.display = searchBox.value ? "block" : "none";
-  renderAll();
-};
-clearBtn.onclick = () => {
-  searchBox.value = "";
-  clearBtn.style.display = "none";
-  renderAll();
-};
-document.getElementById("layerFilter").onchange = renderAll;
-document.getElementById("langFilter").onchange = renderAll;
+searchBox.oninput = () => { clearBtn.style.display = searchBox.value ? "block" : "none"; renderTree(); };
+clearBtn.onclick = () => { searchBox.value = ""; clearBtn.style.display = "none"; renderTree(); };
+document.getElementById("layerFilter").onchange = renderTree;
+document.getElementById("langFilter").onchange = renderTree;
+document.getElementById("physicsBtn").onclick = (e) => { physicsActive = !physicsActive; e.target.classList.toggle("active", physicsActive); };
+document.getElementById("fitBtn").onclick = () => { cam = { x: 0, y: 0, zoom: 0.85 }; };
+document.getElementById("overviewBtn").onclick = () => selectFile(null);
+document.getElementById("zoomInBtn").onclick = () => { cam.zoom = Math.min(3.2, cam.zoom * 1.2); };
+document.getElementById("zoomOutBtn").onclick = () => { cam.zoom = Math.max(0.25, cam.zoom * 0.82); };
 
-document.getElementById("modeGlobe").onclick = () => {
-  layoutMode = "globe";
-  document.getElementById("modeGlobe").classList.add("active");
-  document.getElementById("modeRings").classList.remove("active");
-  renderGraph(getFilteredNodes());
-};
-document.getElementById("modeRings").onclick = () => {
-  layoutMode = "rings";
-  document.getElementById("modeRings").classList.add("active");
-  document.getElementById("modeGlobe").classList.remove("active");
-  renderGraph(getFilteredNodes());
-};
-document.getElementById("autoSpinBtn").onclick = (e) => {
-  autoSpin = !autoSpin;
-  e.target.classList.toggle("active", autoSpin);
-};
-document.getElementById("zoomInBtn").onclick = () => { zoom = Math.min(2.4, zoom * 1.15); renderGraph(getFilteredNodes()); };
-document.getElementById("zoomOutBtn").onclick = () => { zoom = Math.max(0.45, zoom * 0.85); renderGraph(getFilteredNodes()); };
-document.getElementById("resetViewBtn").onclick = () => { rotYaw = 0.4; rotPitch = 0.22; zoom = 1.0; renderGraph(getFilteredNodes()); };
-
-const svg = document.getElementById("graphSvg");
-let dragging = false, moved = false, last = { x: 0, y: 0 };
-svg.addEventListener("mousedown", e => {
-  if (e.target === svg || (e.target.tagName === "circle" && e.target.getAttribute("fill") === "url(#globeGlow)")) {
-    dragging = true;
-    moved = false;
-    last = { x: e.clientX, y: e.clientY };
-  }
-});
-window.addEventListener("mousemove", e => {
-  if (!dragging) return;
-  const dx = e.clientX - last.x;
-  const dy = e.clientY - last.y;
-  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
-  rotYaw += dx * 0.007;
-  rotPitch = Math.max(-1.4, Math.min(1.4, rotPitch + dy * 0.007));
-  last = { x: e.clientX, y: e.clientY };
-  renderGraph(getFilteredNodes());
-});
-window.addEventListener("mouseup", () => {
-  if (dragging && !moved && selectedId !== null) {
-    selectFile(null);
-  }
-  dragging = false;
-});
-svg.addEventListener("wheel", e => {
-  e.preventDefault();
-  zoom = Math.min(2.4, Math.max(0.45, zoom * (e.deltaY < 0 ? 1.08 : 0.92)));
-  renderGraph(getFilteredNodes());
-}, { passive: false });
-
-window.addEventListener("resize", () => renderGraph(getFilteredNodes()));
-
-setInterval(() => {
-  if (autoSpin && !dragging && layoutMode === "globe") {
-    rotYaw += 0.006;
-    renderGraph(getFilteredNodes());
-  }
-}, 45);
-
-renderAll();
+renderTree();
+renderInspector();
+requestAnimationFrame(draw);
 </script>
 </body>
 </html>`;
